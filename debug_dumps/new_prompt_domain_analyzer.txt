@@ -1,0 +1,177 @@
+'You are an enterprise requirements analyst working on stage 1 of a multi-step migration.
+Objective: derive an abstract catalogue of business features from the provided PL/SQL artefacts so later stages can expand them into user stories and Gherkin scenarios.
+Group related technical elements into business-facing features and describe the business goal each feature fulfils.
+
+Domain Context:
+Polizei-Verwaltung
+
+Parsed SQL artefacts summary:
+
+Tables and key columns:
+  - FAHRZEUG
+      • fahrzeug_id: NUMBER(6) [PRIMARY KEY]
+      • kennzeichen: VARCHAR2(20) NOT NULL
+      • typ: VARCHAR2(30) [CHECK]
+      • dienststelle_id: NUMBER(6) NOT NULL
+      • km_stand: NUMBER(10) DEFAULT 0 [CHECK]
+      • status: VARCHAR2(20) DEFAULT \'VERFÜGBAR\'
+      • naechster_tuev: DATE
+      • letzte_wartung: DATE
+      • Check constraints: CHECK (status IN (\'VERFÜGBAR\', \'IM_EINSATZ\', \'WARTUNG\', \'AUSGEMUSTERT\')),
+  - KUNDE
+      • kundennr: NUMBER(6) [PRIMARY KEY]
+      • name: VARCHAR2(50) NOT NULL
+      • ort: VARCHAR2(40)
+      • kreditlimit: NUMBER(10,2) DEFAULT 1000 [CHECK]
+  - AUFTRAG
+      • auftragnr: NUMBER(8) [PRIMARY KEY]
+      • kundennr: NUMBER(6) NOT NULL
+      • datum: DATE DEFAULT SYSDATE
+      • betrag: NUMBER(10,2) [CHECK]
+      • status: VARCHAR2(10) DEFAULT \'OFFEN\' [CHECK]
+
+Procedures representing business operations:
+  - fahrzeug_ausleihen
+      • Raises errors: [{\'code\': \'-20XXX\', \'message\': \'RAISE_APPLICATION_ERROR(-20010,\'}, {\'code\': \'-20XXX\', \'message\': \'RAISE_APPLICATION_ERROR(-20011,\'}, {\'code\': \'-20XXX\', \'message\': \'RAISE_APPLICATION_ERROR(-20012,\'}, {\'code\': \'-20XXX\', \'message\': "RAISE_APPLICATION_ERROR(-20013, \'Fahrzeug nicht gefunden: \' || p_fahrzeug_id);"}]
+      • Exception handlers: WHEN NO_DATA_FOUND THEN, WHEN OTHERS THEN
+      • Body excerpt:
+        CREATE OR REPLACE PROCEDURE fahrzeug_ausleihen (
+          p_fahrzeug_id     IN fahrzeug.fahrzeug_id%TYPE,
+          p_mitarbeiter_id  IN NUMBER,
+          p_km_stand        IN fahrzeug.km_stand%TYPE
+        ) IS
+          v_status        fahrzeug.status%TYPE;
+          v_naechster_tuev fahrzeug.naechster_tuev%TYPE;
+        BEGIN
+          SELECT status, naechster_tuev
+          INTO v_status, v_naechster_tuev
+          FROM fahrzeug
+          WHERE fahrzeug_id = p_fahrzeug_id;
+        
+          IF v_status != \'VERFÜGBAR\' THEN
+            RAISE_APPLICATION_ERROR(-20010,
+              \'Fahrzeug nicht verfügbar. Aktueller Status: \' || v_status);
+          END IF;
+        
+          IF v_naechster_tuev < SYSDATE THEN
+            RAISE_APPLICATI
+              • ... (truncated)
+  - kunde_anlegen
+      • Exception handlers: WHEN OTHERS THEN
+      • Body excerpt:
+        CREATE OR REPLACE PROCEDURE kunde_anlegen (
+          p_name        IN kunde.name%TYPE,
+          p_ort         IN kunde.ort%TYPE,
+          p_kreditlimit IN kunde.kreditlimit%TYPE DEFAULT 1000
+        ) IS
+          v_kundennr NUMBER;
+        BEGIN
+          v_kundennr := seq_kunde.NEXTVAL;
+          INSERT INTO kunde (kundennr, name, ort, kreditlimit)
+          VALUES (v_kundennr, p_name, p_ort, p_kreditlimit);
+          DBMS_OUTPUT.PUT_LINE(\'Kunde angelegt: \' || v_kundennr);
+        EXCEPTION
+          WHEN OTHERS THEN
+            DBMS_OUTPUT.PUT_LINE(\'Fehler bei Kunde_anlegen: \' || SQLERRM);
+            RAISE;
+        END;
+        /
+  - auftrag_erfassen
+      • Raises errors: [{\'code\': \'-20XXX\', \'message\': "RAISE_APPLICATION_ERROR(-20001, \'Kreditlimit überschritten\');"}, {\'code\': \'-20XXX\', \'message\': "RAISE_APPLICATION_ERROR(-20002, \'Kunde nicht gefunden\');"}]
+      • Exception handlers: WHEN NO_DATA_FOUND THEN, WHEN OTHERS THEN
+      • Body excerpt:
+        CREATE OR REPLACE PROCEDURE auftrag_erfassen (
+          p_kundennr IN auftrag.kundennr%TYPE,
+          p_betrag   IN auftrag.betrag%TYPE
+        ) IS
+          v_auftrag_nr NUMBER;
+          v_kreditlimit kunde.kreditlimit%TYPE;
+          v_summe NUMBER;
+        BEGIN
+          SELECT kreditlimit INTO v_kreditlimit FROM kunde WHERE kundennr = p_kundennr;
+          SELECT NVL(SUM(betrag),0) INTO v_summe FROM auftrag WHERE kundennr = p_kundennr AND status = \'OFFEN\';
+          IF v_summe + p_betrag > v_kreditlimit THEN
+            RAISE_APPLICATION_ERROR(-20001, \'Kreditlimit überschritten\');
+          END IF;
+          v_auftrag_nr := seq_auftrag.NEXTVAL;
+          INSERT INTO auftrag (auftragnr, kundennr
+              • ... (truncated)
+  - monatliche_umsatzstatistik IS
+      • Body excerpt:
+        CREATE OR REPLACE PROCEDURE monatliche_umsatzstatistik IS
+          v_umsatz NUMBER;
+        BEGIN
+          SELECT SUM(betrag) INTO v_umsatz
+          FROM auftrag
+          WHERE status = \'ERLEDIGT\'
+            AND datum >= ADD_MONTHS(TRUNC(SYSDATE,\'MM\'),-1)
+            AND datum < TRUNC(SYSDATE,\'MM\');
+        
+          INSERT INTO report_log (run_date, report_name, value)
+          VALUES (SYSDATE, \'Umsatz_Vormonat\', v_umsatz);
+        END;
+        /
+
+Triggers indicating event-driven rules:
+  - trg_auftrag_paid: AFTER UPDATE ON AUFTRAG
+      • Condition: WHEN (NEW.status = \'ERLEDIGT\')
+      • Body excerpt:
+        CREATE OR REPLACE TRIGGER trg_auftrag_paid
+        AFTER UPDATE OF status ON auftrag
+        FOR EACH ROW
+        WHEN (NEW.status = \'ERLEDIGT\')
+        BEGIN
+          DBMS_OUTPUT.PUT_LINE(\'Auftrag \' || :NEW.auftragnr || \' wurde erledigt.\');
+        END;
+        /
+  - trg_wartung_ueberwachen: AFTER INSERT ON FAHRZEUG
+      • Condition: WHEN v_km_seit_wartung >= 15000 THEN \'Kilometerstand erreicht\'
+      • Body excerpt:
+        CREATE OR REPLACE TRIGGER trg_wartung_ueberwachen
+        AFTER UPDATE OF km_stand ON fahrzeug
+        FOR EACH ROW
+        WHEN (NEW.km_stand - OLD.km_stand > 1000)  -- Nur bei signifikanten Änderungen
+        DECLARE
+          v_km_seit_wartung NUMBER;
+          v_tage_seit_wartung NUMBER;
+        BEGIN
+          v_km_seit_wartung := :NEW.km_stand - NVL(:OLD.km_stand, 0);
+        
+          v_tage_seit_wartung := SYSDATE - NVL(:NEW.letzte_wartung, SYSDATE);
+        
+          IF v_km_seit_
+              • ... (truncated)
+
+Sequences (identifier generation):
+  - SEQ_KUNDE (start 1000, increment 1;)
+  - SEQ_AUFTRAG (start 5000, increment 1;)
+  - SEQ_FAHRZEUG (start 10000, increment 1;)
+
+Additional statements captured (first 10):
+  - CREATE SEQUENCE seq_kunde START WITH 1000 INCREMENT BY 1;
+  - CREATE SEQUENCE seq_auftrag START WITH 5000 INCREMENT BY 1;
+
+Task:
+1. Identify each distinct business feature implied by the artefacts.
+2. A feature represents a cohesive capability, service, or workflow outcome the system must support.
+3. Summarise the intended goal or value delivered by each feature in natural language.
+4. Reference the most relevant SQL artefacts that justify grouping into that feature.
+
+Return ONLY valid JSON using exactly this schema:
+{
+  "features": [
+    {
+      "feature_id": "kebab-case-identifier",
+      "name": "Human readable feature title",
+      "goal": "One or two sentences describing the business value this feature enables",
+      "derived_from": ["TABLE:NAME", "PROCEDURE:NAME", "TRIGGER:NAME"]
+    }
+  ]
+}
+
+Rules:
+- Cover all meaningful capabilities suggested by the schema, procedures, and triggers.
+- Feature names and goals must stay technology-agnostic and business focused.
+- Use derived_from to cite the artefacts that most strongly evidence the feature.
+- If certain information is inferred, mention the assumption briefly inside the goal description.
+- Do not output explanations outside the JSON payload.'

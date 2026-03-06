@@ -1,0 +1,25 @@
+Aufgabe:
+1. Übersetze die User Story in ein oder mehrere Gherkin-Szenarien, die Erfolgswege, Randfälle und durch die Artefakte implizierte Validierungen abdecken.
+2. Jedes Szenario muss explizite Given/When/Then-Schritte enthalten, aus einer fachlichen Perspektive formuliert.
+3. Referenziere alle relevanten SQL-Artefakte (Tabellen, Prozeduren, Trigger) in derived_from, um das Szenario zu begründen.
+
+Gib NUR gültiges JSON mit genau diesem Schema zurück:
+{
+  "scenarios": [
+    {
+      "scenario_id": "kebab-case-identifier",
+      "title": "Kurzer, beschreibender Szenario-Titel",
+      "given": ["fachliche Vorbedingungen als Sätze"],
+      "when": "fachliche Aktion",
+      "then": ["erwartete Ergebnisse als Sätze"],
+      "derived_from": ["TABLE:NAME", "PROCEDURE:NAME", "TRIGGER:NAME"]
+    }
+  ]
+}
+
+Regeln:
+- Liefere mindestens ein Szenario pro Story; füge weitere hinzu, um sinnvolle Variationen abzudecken.
+- Schritte müssen technologie-agnostisch bleiben und die fachliche Intention klar widerspiegeln.
+- Führe beim Ausfüllen von derived_from die Artefakte aus sowohl dem übergeordneten Feature als auch der aktuellen Story zusammen.
+- Antworte ausschließlich mit JSON.
+- Antworte auf deutsch. 

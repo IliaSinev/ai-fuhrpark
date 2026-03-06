@@ -1,0 +1,102 @@
+"""
+Test Generator
+
+Generates pytest test code from Gherkin scenarios and domain analysis.
+"""
+
+from typing import List, Any
+
+
+class TestGenerator:
+    """Generates pytest test code."""
+
+    def generate_for_procedure(
+        self,
+        procedure: Any,
+        scenarios: List[Any],
+        language: str = "python"
+    ) -> str:
+        """
+        Generate test code for a procedure.
+
+        Args:
+            procedure: Procedure object
+            scenarios: List of GherkinScenario objects
+            language: Target language (currently only "python")
+
+        Returns:
+            Generated test code as string
+        """
+        if language != "python":
+            raise ValueError(f"Unsupported language: {language}")
+
+        return self._generate_pytest(procedure, scenarios)
+
+    def _generate_pytest(self, procedure: Any, scenarios: List[Any]) -> str:
+        """Generate pytest code."""
+        test_class_name = f"Test{procedure.name.title().replace('_', '')}"
+        test_methods = []
+
+        for i, scenario in enumerate(scenarios):
+            method_name = f"test_{procedure.name}_{i+1}_{self._sanitize_name(scenario.title)}"
+
+            # Build test method
+            test_code = [
+                f"    def {method_name}(self):",
+                f'        """',
+                f'        Szenario: {scenario.title}',
+                f'        ',
+                f'        Given: {", ".join(scenario.given)}',
+                f'        When: {scenario.when}',
+                f'        Then: {", ".join(scenario.then)}',
+                f'        """',
+                f'        # Arrange (Given)',
+            ]
+
+            for given in scenario.given:
+                test_code.append(f'        # {given}')
+
+            test_code.extend([
+                '',
+                f'        # Act (When)',
+                f'        # result = {procedure.name}(...)',
+                '',
+                f'        # Assert (Then)',
+            ])
+
+            for then_line in scenario.then:
+                test_code.append(f'        # assert {self._convert_then_to_assertion(then_line)}')
+
+            test_code.extend(['', f'        pass  # TODO: Implement test', ''])
+
+            test_methods.append('\n'.join(test_code))
+
+        # Build complete test file
+        return f'''"""
+Tests for {procedure.name}
+
+Auto-generated from PL/SQL code analysis.
+"""
+
+import pytest
+
+
+class {test_class_name}:
+    """Test suite for {procedure.name}."""
+
+{chr(10).join(test_methods)}
+'''
+
+    def _sanitize_name(self, name: str) -> str:
+        """Sanitize name for Python identifier."""
+        return name.lower().replace(' ', '_').replace('-', '_').replace('ä', 'ae')\
+            .replace('ö', 'oe').replace('ü', 'ue').replace('ß', 'ss')[:50]
+
+    def _convert_then_to_assertion(self, then_line: str) -> str:
+        """Convert 'then' line to Python assertion hint."""
+        if "erfolg" in then_line.lower():
+            return "result.success == True"
+        elif "fehler" in then_line.lower():
+            return "error was raised"
+        else:
+            return "expected condition"

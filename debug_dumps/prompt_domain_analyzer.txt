@@ -1,0 +1,71 @@
+'Du bist ein Business Analyst. Analysiere folgenden PL/SQL-Code und extrahiere die Geschäftslogik.
+
+DOMÄNEN-KONTEXT: Polizei-Verwaltung
+
+SQL-OBJEKTE:
+
+TABELLEN:
+  - FAHRZEUG
+    - fahrzeug_id: NUMBER(6) (PRIMARY KEY)
+    - kennzeichen: VARCHAR2(20) NOT NULL
+    - typ: VARCHAR2(30) (CHECK)
+    - dienststelle_id: NUMBER(6) NOT NULL
+    - km_stand: NUMBER(10) DEFAULT 0 (CHECK)
+    - status: VARCHAR2(20) DEFAULT \'VERFÜGBAR\'
+    - naechster_tuev: DATE
+    - letzte_wartung: DATE
+    CHECK Constraints: CHECK (status IN (\'VERFÜGBAR\', \'IM_EINSATZ\', \'WARTUNG\', \'AUSGEMUSTERT\')),
+  - KUNDE
+    - kundennr: NUMBER(6) (PRIMARY KEY)
+    - name: VARCHAR2(50) NOT NULL
+    - ort: VARCHAR2(40)
+    - kreditlimit: NUMBER(10,2) DEFAULT 1000 (CHECK)
+  - AUFTRAG
+    - auftragnr: NUMBER(8) (PRIMARY KEY)
+    - kundennr: NUMBER(6) NOT NULL
+    - datum: DATE DEFAULT SYSDATE
+    - betrag: NUMBER(10,2) (CHECK)
+    - status: VARCHAR2(10) DEFAULT \'OFFEN\' (CHECK)
+
+PROZEDUREN:
+  - fahrzeug_ausleihen
+    Fehler: [{\'code\': \'-20XXX\', \'message\': \'RAISE_APPLICATION_ERROR(-20010,\'}, {\'code\': \'-20XXX\', \'message\': \'RAISE_APPLICATION_ERROR(-20011,\'}, {\'code\': \'-20XXX\', \'message\': \'RAISE_APPLICATION_ERROR(-20012,\'}, {\'code\': \'-20XXX\', \'message\': "RAISE_APPLICATION_ERROR(-20013, \'Fahrzeug nicht gefunden: \' || p_fahrzeug_id);"}]
+    Exceptions: WHEN NO_DATA_FOUND THEN, WHEN OTHERS THEN
+  - kunde_anlegen
+    Exceptions: WHEN OTHERS THEN
+  - auftrag_erfassen
+    Fehler: [{\'code\': \'-20XXX\', \'message\': "RAISE_APPLICATION_ERROR(-20001, \'Kreditlimit überschritten\');"}, {\'code\': \'-20XXX\', \'message\': "RAISE_APPLICATION_ERROR(-20002, \'Kunde nicht gefunden\');"}]
+    Exceptions: WHEN NO_DATA_FOUND THEN, WHEN OTHERS THEN
+  - monatliche_umsatzstatistik IS
+
+TRIGGER:
+  - trg_auftrag_paid: AFTER UPDATE ON AUFTRAG
+    WHEN: WHEN (NEW.status = \'ERLEDIGT\')
+  - trg_wartung_ueberwachen: AFTER INSERT ON FAHRZEUG
+    WHEN: WHEN v_km_seit_wartung >= 15000 THEN \'Kilometerstand erreicht\'
+
+SEQUENZEN:
+  - SEQ_KUNDE (Start: 1000)
+  - SEQ_AUFTRAG (Start: 5000)
+  - SEQ_FAHRZEUG (Start: 10000)
+
+AUFGABE:
+Extrahiere aus diesem Code:
+1. GESCHÄFTSKONTEXT: Was macht dieses System? (1 Satz)
+2. NUTZER-ROLLEN: Wer nutzt das System? (z.B. Sachbearbeiter, Admin, Kunde)
+3. GESCHÄFTSREGELN: Welche fachlichen Regeln gelten? (aus Constraints, Checks, Procedures)
+4. WORKFLOWS: Welche Geschäftsprozesse werden abgebildet?
+5. VALIDIERUNGEN: Welche Eingabe-Validierungen existieren?
+6. EREIGNISSE: Welche ereignisgesteuerten Aktionen gibt es? (Trigger)
+7. ENTITÄTEN: Was sind die Haupt-Domänenobjekte?
+
+Antworte im JSON-Format:
+{
+  "business_context": "...",
+  "user_roles": ["...", "..."],
+  "business_rules": ["...", "..."],
+  "workflows": [{"name": "...", "description": "..."}],
+  "constraints": ["...", "..."],
+  "events": ["...", "..."],
+  "entities": [{"name": "...", "description": "..."}]
+}'

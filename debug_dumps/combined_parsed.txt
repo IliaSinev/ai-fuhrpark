@@ -1,0 +1,354 @@
+ParsedSQL(tables=[Table(name='FAHRZEUG',
+                        columns=[Column(name='fahrzeug_id',
+                                        data_type='NUMBER(6)',
+                                        nullable=True,
+                                        default_value=None,
+                                        constraints=['PRIMARY KEY']),
+                                 Column(name='kennzeichen',
+                                        data_type='VARCHAR2(20)',
+                                        nullable=False,
+                                        default_value=None,
+                                        constraints=[]),
+                                 Column(name='typ',
+                                        data_type='VARCHAR2(30)',
+                                        nullable=True,
+                                        default_value=None,
+                                        constraints=['CHECK']),
+                                 Column(name='dienststelle_id',
+                                        data_type='NUMBER(6)',
+                                        nullable=False,
+                                        default_value=None,
+                                        constraints=[]),
+                                 Column(name='km_stand',
+                                        data_type='NUMBER(10)',
+                                        nullable=True,
+                                        default_value='0',
+                                        constraints=['CHECK']),
+                                 Column(name='status',
+                                        data_type='VARCHAR2(20)',
+                                        nullable=True,
+                                        default_value="'VERFÜGBAR'",
+                                        constraints=[]),
+                                 Column(name='naechster_tuev',
+                                        data_type='DATE',
+                                        nullable=True,
+                                        default_value=None,
+                                        constraints=[]),
+                                 Column(name='letzte_wartung',
+                                        data_type='DATE',
+                                        nullable=True,
+                                        default_value=None,
+                                        constraints=[])],
+                        primary_key=[],
+                        foreign_keys=[],
+                        check_constraints=["CHECK (status IN ('VERFÜGBAR', "
+                                           "'IM_EINSATZ', 'WARTUNG', "
+                                           "'AUSGEMUSTERT')),"],
+                        unique_constraints=[]),
+                  Table(name='KUNDE',
+                        columns=[Column(name='kundennr',
+                                        data_type='NUMBER(6)',
+                                        nullable=True,
+                                        default_value=None,
+                                        constraints=['PRIMARY KEY']),
+                                 Column(name='name',
+                                        data_type='VARCHAR2(50)',
+                                        nullable=False,
+                                        default_value=None,
+                                        constraints=[]),
+                                 Column(name='ort',
+                                        data_type='VARCHAR2(40)',
+                                        nullable=True,
+                                        default_value=None,
+                                        constraints=[]),
+                                 Column(name='kreditlimit',
+                                        data_type='NUMBER(10,2)',
+                                        nullable=True,
+                                        default_value='1000',
+                                        constraints=['CHECK'])],
+                        primary_key=[],
+                        foreign_keys=[],
+                        check_constraints=[],
+                        unique_constraints=[]),
+                  Table(name='AUFTRAG',
+                        columns=[Column(name='auftragnr',
+                                        data_type='NUMBER(8)',
+                                        nullable=True,
+                                        default_value=None,
+                                        constraints=['PRIMARY KEY']),
+                                 Column(name='kundennr',
+                                        data_type='NUMBER(6)',
+                                        nullable=False,
+                                        default_value=None,
+                                        constraints=[]),
+                                 Column(name='datum',
+                                        data_type='DATE',
+                                        nullable=True,
+                                        default_value='SYSDATE',
+                                        constraints=[]),
+                                 Column(name='betrag',
+                                        data_type='NUMBER(10,2)',
+                                        nullable=True,
+                                        default_value=None,
+                                        constraints=['CHECK']),
+                                 Column(name='status',
+                                        data_type='VARCHAR2(10)',
+                                        nullable=True,
+                                        default_value="'OFFEN'",
+                                        constraints=['CHECK'])],
+                        primary_key=[],
+                        foreign_keys=[],
+                        check_constraints=[],
+                        unique_constraints=[])],
+          procedures=[Procedure(name='fahrzeug_ausleihen',
+                                parameters=[],
+                                body='CREATE OR REPLACE PROCEDURE '
+                                     'fahrzeug_ausleihen (\n'
+                                     '  p_fahrzeug_id     IN '
+                                     'fahrzeug.fahrzeug_id%TYPE,\n'
+                                     '  p_mitarbeiter_id  IN NUMBER,\n'
+                                     '  p_km_stand        IN '
+                                     'fahrzeug.km_stand%TYPE\n'
+                                     ') IS\n'
+                                     '  v_status        fahrzeug.status%TYPE;\n'
+                                     '  v_naechster_tuev '
+                                     'fahrzeug.naechster_tuev%TYPE;\n'
+                                     'BEGIN\n'
+                                     '  SELECT status, naechster_tuev\n'
+                                     '  INTO v_status, v_naechster_tuev\n'
+                                     '  FROM fahrzeug\n'
+                                     '  WHERE fahrzeug_id = p_fahrzeug_id;\n'
+                                     '\n'
+                                     "  IF v_status != 'VERFÜGBAR' THEN\n"
+                                     '    RAISE_APPLICATION_ERROR(-20010,\n'
+                                     "      'Fahrzeug nicht verfügbar. "
+                                     "Aktueller Status: ' || v_status);\n"
+                                     '  END IF;\n'
+                                     '\n'
+                                     '  IF v_naechster_tuev < SYSDATE THEN\n'
+                                     '    RAISE_APPLICATION_ERROR(-20011,\n'
+                                     "      'TÜV abgelaufen! Fahrzeug gesperrt "
+                                     "bis ' || TO_CHAR(v_naechster_tuev, "
+                                     "'DD.MM.YYYY'));\n"
+                                     '  END IF;\n'
+                                     '\n'
+                                     '  DECLARE\n'
+                                     '    v_alter_km_stand NUMBER;\n'
+                                     '  BEGIN\n'
+                                     '    SELECT km_stand INTO '
+                                     'v_alter_km_stand FROM fahrzeug WHERE '
+                                     'fahrzeug_id = p_fahrzeug_id;\n'
+                                     '\n'
+                                     '    IF p_km_stand < v_alter_km_stand '
+                                     'THEN\n'
+                                     '      RAISE_APPLICATION_ERROR(-20012,\n'
+                                     "        'Kilometerstand ungültig: ' || "
+                                     "p_km_stand || ' < aktueller Stand ' || "
+                                     'v_alter_km_stand);\n'
+                                     '    END IF;\n'
+                                     '  END;\n'
+                                     '\n'
+                                     '  UPDATE fahrzeug\n'
+                                     "  SET status = 'IM_EINSATZ',\n"
+                                     '      km_stand = p_km_stand\n'
+                                     '  WHERE fahrzeug_id = p_fahrzeug_id;\n'
+                                     '\n'
+                                     '  INSERT INTO fahrzeug_ausleih_log '
+                                     '(fahrzeug_id, mitarbeiter_id, '
+                                     'ausgeliehen_am, km_bei_ausleihe)\n'
+                                     '  VALUES (p_fahrzeug_id, '
+                                     'p_mitarbeiter_id, SYSDATE, p_km_stand);\n'
+                                     '\n'
+                                     "  DBMS_OUTPUT.PUT_LINE('Fahrzeug ' || "
+                                     "p_fahrzeug_id || ' ausgeliehen an "
+                                     "Mitarbeiter ' || p_mitarbeiter_id);\n"
+                                     '\n'
+                                     'EXCEPTION\n'
+                                     '  WHEN NO_DATA_FOUND THEN\n'
+                                     '    RAISE_APPLICATION_ERROR(-20013, '
+                                     "'Fahrzeug nicht gefunden: ' || "
+                                     'p_fahrzeug_id);\n'
+                                     '  WHEN OTHERS THEN\n'
+                                     "    DBMS_OUTPUT.PUT_LINE('Fehler bei "
+                                     "Fahrzeug-Ausleihe: ' || SQLERRM);\n"
+                                     '    RAISE;\n'
+                                     'END;\n'
+                                     '/',
+                                exceptions=['WHEN NO_DATA_FOUND THEN',
+                                            'WHEN OTHERS THEN'],
+                                raises_errors=[{'code': '-20XXX',
+                                                'message': 'RAISE_APPLICATION_ERROR(-20010,'},
+                                               {'code': '-20XXX',
+                                                'message': 'RAISE_APPLICATION_ERROR(-20011,'},
+                                               {'code': '-20XXX',
+                                                'message': 'RAISE_APPLICATION_ERROR(-20012,'},
+                                               {'code': '-20XXX',
+                                                'message': 'RAISE_APPLICATION_ERROR(-20013, '
+                                                           "'Fahrzeug nicht "
+                                                           "gefunden: ' || "
+                                                           'p_fahrzeug_id);'}]),
+                      Procedure(name='kunde_anlegen',
+                                parameters=[],
+                                body='CREATE OR REPLACE PROCEDURE '
+                                     'kunde_anlegen (\n'
+                                     '  p_name        IN kunde.name%TYPE,\n'
+                                     '  p_ort         IN kunde.ort%TYPE,\n'
+                                     '  p_kreditlimit IN '
+                                     'kunde.kreditlimit%TYPE DEFAULT 1000\n'
+                                     ') IS\n'
+                                     '  v_kundennr NUMBER;\n'
+                                     'BEGIN\n'
+                                     '  v_kundennr := seq_kunde.NEXTVAL;\n'
+                                     '  INSERT INTO kunde (kundennr, name, '
+                                     'ort, kreditlimit)\n'
+                                     '  VALUES (v_kundennr, p_name, p_ort, '
+                                     'p_kreditlimit);\n'
+                                     "  DBMS_OUTPUT.PUT_LINE('Kunde angelegt: "
+                                     "' || v_kundennr);\n"
+                                     'EXCEPTION\n'
+                                     '  WHEN OTHERS THEN\n'
+                                     "    DBMS_OUTPUT.PUT_LINE('Fehler bei "
+                                     "Kunde_anlegen: ' || SQLERRM);\n"
+                                     '    RAISE;\n'
+                                     'END;\n'
+                                     '/',
+                                exceptions=['WHEN OTHERS THEN'],
+                                raises_errors=[]),
+                      Procedure(name='auftrag_erfassen',
+                                parameters=[],
+                                body='CREATE OR REPLACE PROCEDURE '
+                                     'auftrag_erfassen (\n'
+                                     '  p_kundennr IN auftrag.kundennr%TYPE,\n'
+                                     '  p_betrag   IN auftrag.betrag%TYPE\n'
+                                     ') IS\n'
+                                     '  v_auftrag_nr NUMBER;\n'
+                                     '  v_kreditlimit kunde.kreditlimit%TYPE;\n'
+                                     '  v_summe NUMBER;\n'
+                                     'BEGIN\n'
+                                     '  SELECT kreditlimit INTO v_kreditlimit '
+                                     'FROM kunde WHERE kundennr = p_kundennr;\n'
+                                     '  SELECT NVL(SUM(betrag),0) INTO v_summe '
+                                     'FROM auftrag WHERE kundennr = p_kundennr '
+                                     "AND status = 'OFFEN';\n"
+                                     '  IF v_summe + p_betrag > v_kreditlimit '
+                                     'THEN\n'
+                                     '    RAISE_APPLICATION_ERROR(-20001, '
+                                     "'Kreditlimit überschritten');\n"
+                                     '  END IF;\n'
+                                     '  v_auftrag_nr := seq_auftrag.NEXTVAL;\n'
+                                     '  INSERT INTO auftrag (auftragnr, '
+                                     'kundennr, betrag) VALUES (v_auftrag_nr, '
+                                     'p_kundennr, p_betrag);\n'
+                                     "  DBMS_OUTPUT.PUT_LINE('Auftrag ' || "
+                                     "v_auftrag_nr || ' angelegt.');\n"
+                                     'EXCEPTION\n'
+                                     '  WHEN NO_DATA_FOUND THEN\n'
+                                     '    RAISE_APPLICATION_ERROR(-20002, '
+                                     "'Kunde nicht gefunden');\n"
+                                     '  WHEN OTHERS THEN\n'
+                                     "    DBMS_OUTPUT.PUT_LINE('Fehler bei "
+                                     "Auftrag_erfassen: ' || SQLERRM);\n"
+                                     '    RAISE;\n'
+                                     'END;\n'
+                                     '/',
+                                exceptions=['WHEN NO_DATA_FOUND THEN',
+                                            'WHEN OTHERS THEN'],
+                                raises_errors=[{'code': '-20XXX',
+                                                'message': 'RAISE_APPLICATION_ERROR(-20001, '
+                                                           "'Kreditlimit "
+                                                           "überschritten');"},
+                                               {'code': '-20XXX',
+                                                'message': 'RAISE_APPLICATION_ERROR(-20002, '
+                                                           "'Kunde nicht "
+                                                           "gefunden');"}]),
+                      Procedure(name='monatliche_umsatzstatistik IS',
+                                parameters=[],
+                                body='CREATE OR REPLACE PROCEDURE '
+                                     'monatliche_umsatzstatistik IS\n'
+                                     '  v_umsatz NUMBER;\n'
+                                     'BEGIN\n'
+                                     '  SELECT SUM(betrag) INTO v_umsatz\n'
+                                     '  FROM auftrag\n'
+                                     "  WHERE status = 'ERLEDIGT'\n"
+                                     '    AND datum >= '
+                                     "ADD_MONTHS(TRUNC(SYSDATE,'MM'),-1)\n"
+                                     "    AND datum < TRUNC(SYSDATE,'MM');\n"
+                                     '\n'
+                                     '  INSERT INTO report_log (run_date, '
+                                     'report_name, value)\n'
+                                     "  VALUES (SYSDATE, 'Umsatz_Vormonat', "
+                                     'v_umsatz);\n'
+                                     'END;\n'
+                                     '/',
+                                exceptions=[],
+                                raises_errors=[])],
+          triggers=[Trigger(name='trg_auftrag_paid',
+                            timing='AFTER',
+                            event='UPDATE',
+                            table='AUFTRAG',
+                            for_each_row=True,
+                            when_condition="WHEN (NEW.status = 'ERLEDIGT')",
+                            body='CREATE OR REPLACE TRIGGER trg_auftrag_paid\n'
+                                 'AFTER UPDATE OF status ON auftrag\n'
+                                 'FOR EACH ROW\n'
+                                 "WHEN (NEW.status = 'ERLEDIGT')\n"
+                                 'BEGIN\n'
+                                 "  DBMS_OUTPUT.PUT_LINE('Auftrag ' || "
+                                 ":NEW.auftragnr || ' wurde erledigt.');\n"
+                                 'END;\n'
+                                 '/'),
+                    Trigger(name='trg_wartung_ueberwachen',
+                            timing='AFTER',
+                            event='INSERT',
+                            table='FAHRZEUG',
+                            for_each_row=True,
+                            when_condition='WHEN v_km_seit_wartung >= 15000 '
+                                           "THEN 'Kilometerstand erreicht'",
+                            body='CREATE OR REPLACE TRIGGER '
+                                 'trg_wartung_ueberwachen\n'
+                                 'AFTER UPDATE OF km_stand ON fahrzeug\n'
+                                 'FOR EACH ROW\n'
+                                 'WHEN (NEW.km_stand - OLD.km_stand > 1000)  '
+                                 '-- Nur bei signifikanten Änderungen\n'
+                                 'DECLARE\n'
+                                 '  v_km_seit_wartung NUMBER;\n'
+                                 '  v_tage_seit_wartung NUMBER;\n'
+                                 'BEGIN\n'
+                                 '  v_km_seit_wartung := :NEW.km_stand - '
+                                 'NVL(:OLD.km_stand, 0);\n'
+                                 '\n'
+                                 '  v_tage_seit_wartung := SYSDATE - '
+                                 'NVL(:NEW.letzte_wartung, SYSDATE);\n'
+                                 '\n'
+                                 '  IF v_km_seit_wartung >= 15000 OR '
+                                 'v_tage_seit_wartung >= 365 THEN\n'
+                                 '    INSERT INTO wartung_faellig '
+                                 '(fahrzeug_id, grund, erstellt_am)\n'
+                                 '    VALUES (:NEW.fahrzeug_id,\n'
+                                 '            CASE\n'
+                                 '              WHEN v_km_seit_wartung >= '
+                                 "15000 THEN 'Kilometerstand erreicht'\n"
+                                 "              ELSE 'Zeitintervall erreicht'\n"
+                                 '            END,\n'
+                                 '            SYSDATE);\n'
+                                 '\n'
+                                 "    DBMS_OUTPUT.PUT_LINE('WARNUNG: Wartung "
+                                 "fällig für Fahrzeug ' || :NEW.fahrzeug_id);\n"
+                                 '  END IF;\n'
+                                 'END;\n'
+                                 '/')],
+          sequences=[{'increment_by': '1;',
+                      'name': 'SEQ_KUNDE',
+                      'start_with': '1000'},
+                     {'increment_by': '1;',
+                      'name': 'SEQ_AUFTRAG',
+                      'start_with': '5000'},
+                     {'increment_by': '1;',
+                      'name': 'SEQ_FAHRZEUG',
+                      'start_with': '10000'}],
+          views=[],
+          raw_statements=['CREATE SEQUENCE seq_kunde START WITH 1000 INCREMENT '
+                          'BY 1;',
+                          'CREATE SEQUENCE seq_auftrag START WITH 5000 '
+                          'INCREMENT BY 1;'],
+          business_comments=[])

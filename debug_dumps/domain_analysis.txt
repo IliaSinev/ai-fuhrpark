@@ -1,0 +1,83 @@
+DomainAnalysis(business_context='Das System verwaltet die Fahrzeugflotte, '
+                                'Kunden und Aufträge einer Polizeiverwaltung '
+                                'und unterstützt die Ausleihe, Wartung und '
+                                'Abrechnung von Dienstfahrzeugen.',
+               user_roles=['Fahrzeugadministrator (z.\u202fB. Werkstatt‑ oder '
+                           'Logistikleitung)',
+                           'Sachbearbeiter für Aufträge und Kunden',
+                           'Polizeibeamter / Fahrzeugnutzer',
+                           'System‑Administrator'],
+               business_rules=['Ein Fahrzeug kann nur den Status VERFÜGBAR, '
+                               'IM_EINSATZ, WARTUNG oder AUSGEMUSTERT '
+                               'besitzen.',
+                               'Der Kilometerstand eines Fahrzeugs darf nicht '
+                               'negativ sein; Wartung ist erforderlich, wenn '
+                               'seit der letzten Wartung 15\u202f000\u202fkm '
+                               'überschritten wurden.',
+                               'Ein Kunde hat ein Kreditlimit (Standard '
+                               '1.000\u202f€); Aufträge dürfen das '
+                               'verbleibende Kreditlimit nicht überschreiten.',
+                               'Ein Auftrag kann nur angelegt werden, wenn der '
+                               'zugehörige Kunde existiert.',
+                               'Beim Ausleihen eines Fahrzeugs wird geprüft, '
+                               'ob das Fahrzeug existiert und den Status '
+                               'VERFÜGBAR hat; sonst wird ein Fehler '
+                               'ausgelöst.',
+                               'Aufträge erhalten bei Erstellung den Status '
+                               'OFFEN und können nach Zahlung auf ERLEDIGT '
+                               'gesetzt werden.'],
+               workflows=[{'description': 'Ein Sachbearbeiter bucht ein '
+                                          'verfügbares Fahrzeug für einen '
+                                          'Einsatz; das System prüft Existenz '
+                                          'und Status und ändert den '
+                                          'Fahrzeugstatus zu IM_EINSATZ.',
+                           'name': 'fahrzeug_ausleihen'},
+                          {'description': 'Ein Administrator legt einen neuen '
+                                          'Kunden an; bei Fehlern wird die '
+                                          'Transaktion zurückgerollt.',
+                           'name': 'kunde_anlegen'},
+                          {'description': 'Ein Sachbearbeiter erstellt einen '
+                                          'Auftrag für einen Kunden, das '
+                                          'System prüft Kreditlimit und '
+                                          'Kundenzugehörigkeit; bei '
+                                          'Überschreitung wird ein Fehler '
+                                          'ausgelöst.',
+                           'name': 'auftrag_erfassen'},
+                          {'description': 'Ein periodischer Job aggregiert die '
+                                          'Beträge aller erledigten Aufträge '
+                                          'pro Monat.',
+                           'name': 'monatliche_umsatzstatistik'}],
+               constraints=['CHECK (status IN '
+                            "('VERFÜGBAR','IM_EINSATZ','WARTUNG','AUSGEMUSTERT')) "
+                            'auf FAHRZEUG',
+                            'CHECK (km_stand >= 0) auf FAHRZEUG',
+                            'CHECK (kreditlimit >= 0) auf KUNDE',
+                            'CHECK (betrag >= 0) auf AUFTRAG',
+                            "RAISE_APPLICATION_ERROR(-20001, 'Kreditlimit "
+                            "überschritten') in auftrag_erfassen",
+                            "RAISE_APPLICATION_ERROR(-20002, 'Kunde nicht "
+                            "gefunden') in auftrag_erfassen",
+                            'RAISE_APPLICATION_ERROR(-20010 …) bis -20013 in '
+                            'fahrzeug_ausleihen (z.\u202fB. Fahrzeug nicht '
+                            'gefunden, falscher Status, etc.)'],
+               events=["AFTER UPDATE ON AUFTRAG: Wenn NEW.status = 'ERLEDIGT' "
+                       'wird trg_auftrag_paid ausgelöst (z.\u202fB. '
+                       'Buchungsabschluss, Benachrichtigung).',
+                       'AFTER INSERT ON FAHRZEUG: Wenn der Kilometerstand seit '
+                       'der letzten Wartung >= 15000 wird '
+                       'trg_wartung_ueberwachen ausgelöst (Wartungsalarm).'],
+               entities=[{'description': 'Dienstfahrzeug der Polizei mit '
+                                         'Kennzeichen, Typ, zugeordneter '
+                                         'Dienststelle, Kilometerstand, '
+                                         'Status, TÜV‑ und Wartungsdaten.',
+                          'name': 'FAHRZEUG'},
+                         {'description': 'Interner oder externer Auftraggeber '
+                                         '(z.\u202fB. Polizeidienststelle, '
+                                         'externe Behörde) mit Name, Ort und '
+                                         'Kreditlimit.',
+                          'name': 'KUNDE'},
+                         {'description': 'Auftrag für die Nutzung eines '
+                                         'Fahrzeugs bzw. einer Dienstleistung, '
+                                         'verknüpft mit einem Kunden, inkl. '
+                                         'Betrag und Bearbeitungsstatus.',
+                          'name': 'AUFTRAG'}])

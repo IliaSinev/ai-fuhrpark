@@ -1,0 +1,276 @@
+"""
+Domain Analyzer
+
+Uses AI (Anthropic Claude or OpenAI GPT) to extract business logic
+from parsed SQL/PLSQL code.
+
+Transforms technical code into business-readable domain concepts:
+- Business rules
+- User roles
+- Workflows
+- Constraints and validations
+- Event triggers
+"""
+
+from typing import Dict, Any, Optional, List
+from dataclasses import dataclass
+import os
+from anthropic import Anthropic
+from openai import OpenAI
+
+
+@dataclass
+class DomainAnalysis:
+    """Results of domain analysis."""
+    business_context: str  # What is this system about?
+    user_roles: List[str]  # Who uses the system?
+    business_rules: List[str]  # What rules apply?
+    workflows: List[Dict[str, Any]]  # What processes exist?
+    constraints: List[str]  # What limitations/validations?
+    events: List[str]  # What triggers exist?
+    entities: List[Dict[str, Any]]  # What domain entities?
+
+
+class DomainAnalyzer:
+    """
+    Analyzes parsed SQL to extract business domain information.
+
+    Uses AI models to understand the business context behind
+    technical database code.
+    """
+
+    def __init__(
+        self,
+        ai_provider: str = "anthropic",  # or "openai"
+        api_key: Optional[str] = None,
+        model: Optional[str] = None,
+        base_url: Optional[str] = None,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None
+    ):
+        """
+        Initialize Domain Analyzer.
+
+        Args:
+            ai_provider: "anthropic" or "openai"
+            api_key: API key (or use ANTHROPIC_API_KEY/OPENAI_API_KEY env var)
+            model: Model name (defaults: claude-3-5-sonnet / gpt-4-turbo / gemini-2.5-pro)
+            base_url: Custom base URL for OpenAI-compatible endpoints (e.g., adesso-ai-hub)
+            max_tokens: Maximum tokens for response (default: 4096)
+            temperature: Temperature 0.0-1.0 (default: 0.7)
+        """
+        self.ai_provider = ai_provider.lower()
+        self.max_tokens = max_tokens or int(os.getenv("MAX_TOKENS", "4096"))
+        self.temperature = temperature or float(os.getenv("TEMPERATURE", "0.7"))
+
+        if self.ai_provider == "anthropic":
+            self.client = Anthropic(api_key=api_key or os.getenv("ANTHROPIC_API_KEY"))
+            self.model = model or os.getenv("DEFAULT_MODEL") or "claude-3-5-sonnet-20241022"
+        elif self.ai_provider == "openai":
+            # Support custom base_url (e.g., adesso-ai-hub)
+            openai_kwargs = {
+                "api_key": api_key or os.getenv("OPENAI_API_KEY")
+            }
+            if base_url or os.getenv("OPENAI_BASE_URL"):
+                openai_kwargs["base_url"] = base_url or os.getenv("OPENAI_BASE_URL")
+
+            self.client = OpenAI(**openai_kwargs)
+            self.model = model or os.getenv("DEFAULT_MODEL") or "gpt-4-turbo"
+        else:
+            raise ValueError(f"Unsupported AI provider: {ai_provider}")
+
+    def analyze(self, parsed_sql: Any, domain_context: Optional[str] = None) -> DomainAnalysis:
+        """
+        Analyze parsed SQL to extract business domain information.
+
+        Args:
+            parsed_sql: ParsedSQL object from SQLParser
+            domain_context: Optional context hint (e.g., "Polizei-Verwaltung")
+
+        Returns:
+            DomainAnalysis with extracted business information
+        """
+        # Build prompt for AI
+        prompt = self._build_analysis_prompt(parsed_sql, domain_context)
+
+        # Call AI
+        response = self._call_ai(prompt)
+
+        # Parse AI response into DomainAnalysis
+        return self._parse_ai_response(response)
+
+    # Todo (enhancement): Analyze if more information from combined_parsed should be handed over to the llm. At first glance a lot is missing.
+    def _build_analysis_prompt(self, parsed_sql: Any, domain_context: Optional[str]) -> str:
+        """Build prompt for AI analysis."""
+        prompt_parts = [
+            "Du bist ein Business Analyst. Analysiere folgenden PL/SQL-Code und extrahiere die Geschäftslogik.",
+            ""
+        ]
+
+        if domain_context:
+            prompt_parts.append(f"DOMÄNEN-KONTEXT: {domain_context}")
+            prompt_parts.append("")
+
+        # Add business comments if available (IMPORTANT!)
+        if parsed_sql.business_comments:
+            prompt_parts.append("FACHLICHE KOMMENTARE AUS DEM CODE:")
+            for comment in parsed_sql.business_comments:
+                prompt_parts.append(f"  - {comment}")
+            prompt_parts.append("")
+            prompt_parts.append("Diese Kommentare enthalten wichtige Business-Anforderungen!")
+            prompt_parts.append("")
+
+        prompt_parts.append("SQL-OBJEKTE:")
+        prompt_parts.append("")
+
+        # Add tables
+        if parsed_sql.tables:
+            prompt_parts.append("TABELLEN:")
+            for table in parsed_sql.tables:
+                prompt_parts.append(f"  - {table.name}")
+                for col in table.columns:
+                    constraints_str = f" ({', '.join(col.constraints)})" if col.constraints else ""
+                    nullable_str = " NOT NULL" if not col.nullable else ""
+                    default_str = f" DEFAULT {col.default_value}" if col.default_value else ""
+                    prompt_parts.append(
+                        f"    - {col.name}: {col.data_type}{nullable_str}{default_str}{constraints_str}"
+                    )
+                if table.check_constraints:
+                    prompt_parts.append(f"    CHECK Constraints: {', '.join(table.check_constraints)}")
+            prompt_parts.append("")
+
+        # Add procedures
+        if parsed_sql.procedures:
+            prompt_parts.append("PROZEDUREN:")
+            for proc in parsed_sql.procedures:
+                prompt_parts.append(f"  - {proc.name}")
+                if proc.raises_errors:
+                    prompt_parts.append(f"    Fehler: {proc.raises_errors}")
+                if proc.exceptions:
+                    prompt_parts.append(f"    Exceptions: {', '.join(proc.exceptions)}")
+            prompt_parts.append("")
+
+        # Add triggers
+        if parsed_sql.triggers:
+            prompt_parts.append("TRIGGER:")
+            for trigger in parsed_sql.triggers:
+                prompt_parts.append(
+                    f"  - {trigger.name}: {trigger.timing} {trigger.event} ON {trigger.table}"
+                )
+                if trigger.when_condition:
+                    prompt_parts.append(f"    WHEN: {trigger.when_condition}")
+            prompt_parts.append("")
+
+        # Add sequences
+        if parsed_sql.sequences:
+            prompt_parts.append("SEQUENZEN:")
+            for seq in parsed_sql.sequences:
+                prompt_parts.append(f"  - {seq['name']} (Start: {seq.get('start_with', 'N/A')})")
+            prompt_parts.append("")
+
+        prompt_parts.extend([
+            "AUFGABE:",
+            "Extrahiere aus diesem Code:",
+            "1. GESCHÄFTSKONTEXT: Was macht dieses System? (1 Satz)",
+            "2. NUTZER-ROLLEN: Wer nutzt das System? (z.B. Sachbearbeiter, Admin, Kunde)",
+            "3. GESCHÄFTSREGELN: Welche fachlichen Regeln gelten? (aus Constraints, Checks, Procedures)",
+            "4. WORKFLOWS: Welche Geschäftsprozesse werden abgebildet?",
+            "5. VALIDIERUNGEN: Welche Eingabe-Validierungen existieren?",
+            "6. EREIGNISSE: Welche ereignisgesteuerten Aktionen gibt es? (Trigger)",
+            "7. ENTITÄTEN: Was sind die Haupt-Domänenobjekte?",
+            "",
+            "Antworte im JSON-Format:",
+            "{",
+            '  "business_context": "...",',
+            '  "user_roles": ["...", "..."],',
+            '  "business_rules": ["...", "..."],',
+            '  "workflows": [{"name": "...", "description": "..."}],',
+            '  "constraints": ["...", "..."],',
+            '  "events": ["...", "..."],',
+            '  "entities": [{"name": "...", "description": "..."}]',
+            "}"
+        ])
+
+        return "\n".join(prompt_parts)
+
+    def _call_ai(self, prompt: str) -> str:
+        """Call AI API and return response text."""
+        try:
+            if self.ai_provider == "anthropic":
+                message = self.client.messages.create(
+                    model=self.model,
+                    max_tokens=self.max_tokens,
+                    temperature=self.temperature,
+                    messages=[
+                        {"role": "user", "content": prompt}
+                    ]
+                )
+                return message.content[0].text
+
+            elif self.ai_provider == "openai":
+                # Build messages (system message optional for compatibility with custom endpoints)
+                messages = []
+
+                # Add system message if not using custom endpoint (improves quality)
+                if not os.getenv("OPENAI_BASE_URL"):
+                    messages.append({"role": "system", "content": "Du bist ein Business Analyst."})
+
+                messages.append({"role": "user", "content": prompt})
+
+                response = self.client.chat.completions.create(
+                    model=self.model,
+                    messages=messages,
+                    max_tokens=self.max_tokens,
+                    temperature=self.temperature
+                )
+                return response.choices[0].message.content
+
+            raise ValueError(f"Unsupported AI provider: {self.ai_provider}")
+
+        except Exception as e:
+            print(f"\n[ERROR] AI API call failed: {e} (Provider: {self.ai_provider}, Model: {self.model})")
+            raise
+
+    def _parse_ai_response(self, response: str) -> DomainAnalysis:
+        """Parse AI response JSON into DomainAnalysis object."""
+        import json
+        import re
+
+        # Extract JSON from response (handle markdown code blocks and preamble text)
+        response_clean = response.strip()
+
+        # Try to find JSON in markdown code block
+        json_match = re.search(r'```(?:json)?\s*\n(.*?)```', response_clean, re.DOTALL)
+        if json_match:
+            response_clean = json_match.group(1).strip()
+        else:
+            # No code block found, try to find raw JSON (starts with { or [)
+            json_match = re.search(r'(\{.*\}|\[.*\])', response_clean, re.DOTALL)
+            if json_match:
+                response_clean = json_match.group(1).strip()
+
+        # Parse JSON
+        try:
+            data = json.loads(response_clean)
+        except json.JSONDecodeError as e:
+            # Fallback: return empty analysis with error
+            print(f"\n[ERROR] Failed to parse AI response as JSON: {e}")
+            return DomainAnalysis(
+                business_context="Konnte nicht extrahiert werden (JSON Parse Error)",
+                user_roles=[],
+                business_rules=[],
+                workflows=[],
+                constraints=[],
+                events=[],
+                entities=[]
+            )
+
+        return DomainAnalysis(
+            business_context=data.get("business_context", ""),
+            user_roles=data.get("user_roles", []),
+            business_rules=data.get("business_rules", []),
+            workflows=data.get("workflows", []),
+            constraints=data.get("constraints", []),
+            events=data.get("events", []),
+            entities=data.get("entities", [])
+        )

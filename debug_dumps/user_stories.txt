@@ -1,0 +1,50 @@
+'{
+  "stories": [
+    {
+      "story_id": "employee-request-vehicle",
+      "name": "Vehicle request by authorized employee",
+      "story": "As an authorized police employee I want to request a police vehicle for a specific operational task so that I can carry out my duties efficiently with the appropriate resources.",
+      "derived_from": [
+        "TABLE:FAHRZEUG",
+        "PROCEDURE:fahrzeug_ausleihen"
+      ]
+    },
+    {
+      "story_id": "system-validate-vehicle-availability",
+      "name": "Validate vehicle availability and road‑worthiness",
+      "story": "As the fleet management system I want to verify that the selected vehicle is marked as \'VERFÜGBAR\' and has a valid upcoming TÜV date before confirming the allocation so that only road‑worthy vehicles are deployed.",
+      "derived_from": [
+        "TABLE:FAHRZEUG",
+        "PROCEDURE:fahrzeug_ausleihen"
+      ]
+    },
+    {
+      "story_id": "system-update-vehicle-status-on-allocation",
+      "name": "Mark vehicle as in use after successful allocation",
+      "story": "As the fleet management system I want to change the vehicle status to \'IM_EINSATZ\' when an allocation succeeds so that the current usage of each vehicle is accurately reflected in the inventory.",
+      "derived_from": [
+        "TABLE:FAHRZEUG",
+        "PROCEDURE:fahrzeug_ausleihen"
+      ]
+    },
+    {
+      "story_id": "prevent-allocation-due-to-maintenance-or-tuv",
+      "name": "Prevent allocation of vehicles needing maintenance or TÜV",
+      "story": "As an authorized police employee I want the system to block the allocation of any vehicle whose next TÜV date has passed or that exceeds the maintenance kilometer threshold so that I am not assigned unsafe or non‑compliant equipment.",
+      "derived_from": [
+        "TABLE:FAHRZEUG",
+        "PROCEDURE:fahrzeug_ausleihen",
+        "TRIGGER:trg_wartung_ueberwachen"
+      ]
+    },
+    {
+      "story_id": "notify-employee-on-allocation-failure",
+      "name": "Inform employee why allocation failed",
+      "story": "As an authorized police employee I want to receive a clear message explaining why a vehicle cannot be allocated (e.g., status not available, TÜV expired, maintenance required) so that I can choose an alternative vehicle promptly.",
+      "derived_from": [
+        "TABLE:FAHRZEUG",
+        "PROCEDURE:fahrzeug_ausleihen"
+      ]
+    }
+  ]
+}'

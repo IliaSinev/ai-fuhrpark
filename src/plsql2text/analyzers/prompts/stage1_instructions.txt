@@ -1,0 +1,28 @@
+Aufgabe:
+1. Identifiziere jedes einzelne fachliche Feature, das durch die Artefakte impliziert wird.
+2. Ein Feature repräsentiert eine kohärente Fähigkeit, einen Service oder ein Ergebnis eines Workflows, das das System unterstützen muss.
+3. Fasse das beabsichtigte Ziel bzw. den Wert jedes Features in natürlicher Sprache zusammen.
+4. Referenziere die relevantesten SQL-Artefakte, die die Zuordnung zu diesem Feature begründen.
+
+Gib NUR gültiges JSON mit genau diesem Schema zurück:
+{
+  "features": [
+    {
+      "feature_id": "kebab-case-identifier",
+      "name": "Für Menschen lesbarer Feature-Titel",
+      "goal": "Ein oder zwei Sätze, die den fachlichen Nutzen/Wert beschreiben, den dieses Feature ermöglicht",
+      "derived_from": ["TABLE:NAME", "PROCEDURE:NAME", "TRIGGER:NAME"]
+    }
+  ]
+}
+
+Regeln:
+- Decke alle sinnvollen Fähigkeiten ab, die durch Schema, Prozeduren und Trigger nahegelegt werden.
+- Feature-Namen und -Ziele müssen technologie-agnostisch und fachlich fokussiert sein.
+- Verwende derived_from, um die Artefakte zu zitieren, die die Gruppierung zu diesem Feature am stärksten belegen.
+- Falls bestimmte Informationen hergeleitet sind, erwähne die Annahme kurz innerhalb der Zielbeschreibung.
+- Gib keine Erklärungen außerhalb der JSON-Nutzlast aus.
+- Antworte auf deutsch. 
+
+# Todo (Review): Mehrere Tabellen, Prozeduren und Trigger als Referenzen zulassen
+# Todo: feature_id korrigieren. Derzeit entspricht er nur dem Feature-Namen?

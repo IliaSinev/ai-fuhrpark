@@ -1,0 +1,46 @@
+'{
+  "features": [
+    {
+      "feature_id": "vehicle-catalog-management",
+      "name": "Vehicle Catalog Management",
+      "goal": "Enable the police administration to register, store and maintain detailed information about each vehicle, including identifiers, registration plates, type, assigned department, mileage and status.",
+      "derived_from": ["TABLE:FAHRZEUG"]
+    },
+    {
+      "feature_id": "vehicle-availability-and-allocation",
+      "name": "Vehicle Availability and Allocation",
+      "goal": "Allow authorized personnel to request and allocate a vehicle only when it is marked as available, ensuring that vehicles are not double‑booked and that legal requirements such as a valid TÜV inspection are met.",
+      "derived_from": ["PROCEDURE:fahrzeug_ausleihen", "TABLE:FAHRZEUG"]
+    },
+    {
+      "feature_id": "vehicle-maintenance-monitoring",
+      "name": "Vehicle Maintenance Monitoring",
+      "goal": "Automatically detect when a vehicle exceeds mileage or time thresholds since its last service and trigger maintenance actions, helping to keep the fleet safe and compliant.",
+      "derived_from": ["TRIGGER:trg_wartung_ueberwachen", "TABLE:FAHRZEUG"]
+    },
+    {
+      "feature_id": "customer-registration",
+      "name": "Customer Registration",
+      "goal": "Provide a simple process for creating new customer records with essential contact data and an initial credit limit, supporting downstream order processing.",
+      "derived_from": ["PROCEDURE:kunde_anlegen", "TABLE:KUNDE"]
+    },
+    {
+      "feature_id": "order-creation-and-credit-check",
+      "name": "Order Creation with Credit Control",
+      "goal": "Allow customers to place service or rental orders while automatically verifying that the total value of open orders does not exceed the customer\'s credit limit, thereby protecting the organization from over‑exposure.",
+      "derived_from": ["PROCEDURE:auftrag_erfassen", "TABLE:AUFTRAG", "TABLE:KUNDE"]
+    },
+    {
+      "feature_id": "order-completion-notification",
+      "name": "Order Completion Notification",
+      "goal": "Notify stakeholders when an order is marked as completed, enabling downstream processes such as invoicing or performance tracking.",
+      "derived_from": ["TRIGGER:trg_auftrag_paid", "TABLE:AUFTRAG"]
+    },
+    {
+      "feature_id": "monthly-revenue-reporting",
+      "name": "Monthly Revenue Reporting",
+      "goal": "Generate a consolidated revenue figure for the previous month based on completed orders and persist the result for audit and management review.",
+      "derived_from": ["PROCEDURE:monatliche_umsatzstatistik", "TABLE:AUFTRAG"]
+    }
+  ]
+}'

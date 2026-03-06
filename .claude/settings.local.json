@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tree:*)",
+      "Bash(echo \"ANTHROPIC_API_KEY: $ANTHROPIC_API_KEY:0:10...\")",
+      "Bash(echo \"OPENAI_API_KEY: $OPENAI_API_KEY:0:10...\")",
+      "Bash(plsql2text analyze:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

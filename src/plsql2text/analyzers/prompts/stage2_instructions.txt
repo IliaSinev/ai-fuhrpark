@@ -1,0 +1,24 @@
+Aufgabe:
+1. Transformiere das Ziel-Feature in eine oder mehrere umsetzbare User Stories.
+2. Jede Story muss dem Format „As <role> I want <action> so that <value>“ folgen und fachlich fokussiert bleiben.
+3. Stelle sicher, dass die Sammlung der Stories das Feature-Ziel vollständig realisiert und zentrale Workflows oder Validierungen abdeckt, die durch die Artefakte impliziert werden.
+4. Liste für jede Story die relevantesten SQL-Artefakte (Tabellen, Prozeduren, Trigger) in derived_from auf, um die Anforderung zu begründen.
+
+Gib NUR gültiges JSON mit genau diesem Schema zurück:
+{
+  "stories": [
+    {
+      "story_id": "kebab-case-identifier",
+      "name": "Kurzer, gut lesbarer Titel",
+      "story": "As <role> I want <action> so that <value>",
+      "derived_from": ["TABLE:NAME", "PROCEDURE:NAME", "TRIGGER:NAME"]
+    }
+  ]
+}
+
+Regeln:
+- Liefere mindestens eine Story pro Feature; füge weitere hinzu, wenn nötig, um das Ziel und Randfälle abzudecken.
+- Der Story-Text muss technologie-agnostisch bleiben und Stakeholder explizit benennen.
+- Verwende die derived_from-Liste des Features als Ausgangspunkt und ergänze alle zusätzlichen Artefakte, die du nennst.
+- Antworte ausschließlich mit JSON.
+- Antworte auf deutsch. 
